@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaleidio</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<aside id="left">
+  <div class="brand"><b>Kaleidio</b><span>mirror simulator</span></div>
+
+  <h2>Family (mirror set)</h2>
+  <div class="seg" id="famSeg">
+    <button data-v="tetra">Tetrahedral</button>
+    <button data-v="octa" class="on">Octahedral</button>
+    <button data-v="icosa">Icosahedral</button>
+  </div>
+
+  <h2>Shape (rear cut direction)</h2>
+  <svg id="pad" class="box" viewBox="0 0 300 228"></svg>
+  <div class="chips" id="chips"></div>
+  <div class="shape"><span id="shapeName"></span><span id="shapeFaces"></span></div>
+  <label id="rearRow">Rear
+    <select id="rearSurface" style="width:auto;flex:1">
+      <option value="flat">Flat cut (from the pad)</option>
+      <option value="sphere">Curved (sphere)</option>
+    </select>
+  </label>
+  <label><span id="depthLab">Depth</span> <input type="range" id="depth" min="0.2" max="0.75" step="0.005" value="0.36"><span class="val" id="depthV"></span></label>
+  <p class="err" id="cutErr"></p>
+
+  <h2>Build style</h2>
+  <div class="seg" id="buildSeg">
+    <button data-v="cut">Cut panels</button>
+    <button data-v="plate">Plate</button>
+    <button data-v="liquid" class="on">Liquid</button>
+  </div>
+  <div id="liquidBox" hidden>
+    <label>Rock <select id="rock" style="width:auto;flex:1;min-width:0"></select><input type="color" id="liquidCol" value="#1aa7a0"></label>
+    <label><select id="liquidType" style="width:auto;flex:1;min-width:0">
+      <option value="water">Water (lively)</option>
+      <option value="oil">Light oil</option>
+      <option value="glycerin">Glycerin (slow, calm)</option>
+    </select><button class="plain" id="shake" style="margin:0">Shake</button></label>
+  </div>
+  <p class="note" id="buildNote"></p>
+
+  <h2>Front cut (outer dome)</h2>
+  <select id="frontCorner"></select>
+
+  <h2>Second object (panel slots)</h2>
+  <select id="slotShape"></select>
+  <div id="slotBox" hidden>
+    <label>Size <input type="range" id="slotDepth" min="0.2" max="1" step="0.005" value="0.62"><span class="val" id="slotDepthV"></span></label>
+    <label class="row"><span>Slot width mm</span><input type="number" id="slotMM" value="3" min="0.5" max="20" step="0.5"></label>
+    <p class="note" id="slotNote"></p>
+  </div>
+
+  <h2>Mirror angles</h2>
+  <div class="seg" id="geomSeg">
+    <button data-v="exact" class="on">Exact</button>
+    <button data-v="patent">Patent</button>
+    <button data-v="lines">Your lines</button>
+    <button data-v="custom">Custom</button>
+  </div>
+  <div id="customBox" hidden>
+    <label class="row"><span>Panel 10 apex °</span><input type="number" id="cA" step="0.01"></label>
+    <label class="row"><span>Panel 30 apex °</span><input type="number" id="cB" step="0.01"></label>
+    <label class="row"><span>Panel 20 apex °</span><input type="number" id="cG" step="0.01"></label>
+  </div>
+  <p class="err" id="geomErr"></p>
+</aside>
+
+<div id="stage">
+  <div id="tabs" class="seg">
+    <button data-v="eyepiece">Eyepiece</button>
+    <button data-v="device" class="on">Device</button>
+  </div>
+  <button id="lock" aria-label="Lock view to the eyepiece" aria-pressed="false">
+    <svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path class="open" d="M5.5 7V4.5a2.5 2.5 0 0 1 4.8-1"/><path class="shut" d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg>
+  </button>
+  <div id="shapeTag"><b></b><span></span></div>
+  <div id="hint"></div>
+</div>
+
+<aside id="right">
+  <div class="seg tabbar" id="rtabs">
+    <button data-p="tpl" class="on">Templates</button>
+    <button data-p="disp">Display</button>
+    <button data-p="chk">Check</button>
+  </div>
+
+  <section class="pane on" id="p-tpl">
+    <svg id="layout" class="box" viewBox="0 0 100 100"></svg>
+    <div class="btns">
+      <button class="plain" id="dlSvg">Download SVG</button>
+      <button class="plain" id="dlDxf">Download DXF</button>
+    </div>
+    <div class="pair" style="margin-top:8px">
+      <label class="row" title="Length of the longest panel side"><span>Panel mm</span><input type="number" id="panelMM" value="200" min="20" step="1"></label>
+      <label class="row"><span>Glass mm</span><input type="number" id="thickMM" value="3" min="0.5" max="12" step="0.5"></label>
+    </div>
+    <h2>Parts</h2>
+    <table id="dims"></table>
+    <p class="note">Full-size sheet: each panel with corner angles and edge lengths, the object plate when used, and the unfolded assembly. Sizes are the inner mirror faces.</p>
+  </section>
+
+  <section class="pane" id="p-disp">
+    <h2>Object behind the cut</h2>
+    <select id="object">
+      <option value="0">Coloured glass pieces</option>
+      <option value="3">Edge outline on white</option>
+      <option value="1">Test grid</option>
+      <option value="2">Image file…</option>
+    </select>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div id="edgeBox" hidden>
+      <label>Line <input type="color" id="edgeCol" value="#1f4fd8"><input type="range" id="edgeW" min="0.003" max="0.04" step="0.001" value="0.012"><span class="val" id="edgeWV"></span></label>
+      <label><input type="checkbox" id="edgeCrease"> Solid's edges only</label>
+    </div>
+    <h2>Behind the slots</h2>
+    <label><select id="slotDome" style="width:auto;flex:1">
+      <option value="1">Clear half-dome (rod look)</option>
+      <option value="0">Plain light</option>
+    </select><input type="color" id="slotCol" value="#ffb02e"></label>
+    <h2>Eyepiece view</h2>
+    <label>Eyepiece end
+      <select id="front" style="width:auto;flex:1">
+        <option value="1">Open to room light</option>
+        <option value="0">Covered black</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="animate" checked> Animate object</label>
+    <label><input type="checkbox" id="seams" checked> Outline window edges</label>
+    <label>Reflectivity <input type="range" id="refl" min="0" max="1" step="0.005" value="0.75"><span class="val" id="reflV"></span></label>
+    <div id="eyeOnly">
+      <label>Field of view <input type="range" id="fov" min="20" max="120" step="1" value="75"><span class="val" id="fovV"></span></label>
+      <label>View
+        <select id="viewMode" style="width:auto;flex:1">
+          <option value="0">Image</option>
+          <option value="1">Bounce count</option>
+        </select>
+      </label>
+    </div>
+    <h2>Device view</h2>
+    <label>Finish
+      <select id="finish" style="width:auto;flex:1">
+        <option value="black">Black painted backs</option>
+        <option value="mirror">Bare mirror backs</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="spin"> Auto-rotate</label>
+    <button class="plain" id="reset">Reset view</button>
+  </section>
+
+  <section class="pane" id="p-chk">
+    <h2>Geometry check</h2>
+    <table id="angles"></table>
+    <div id="statsBox">
+      <h2>Ray stats (eyepiece view)</h2>
+      <table id="stats"></table>
+    </div>
+  </section>
+</aside>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
