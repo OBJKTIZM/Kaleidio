@@ -6,7 +6,9 @@ A simulator for kaleidoscopes that build solid shapes. Three tapered mirrors mee
 
 The idea comes from US patent 6,089,722 (expired). Kaleidio adds a liquid version: seal the pointed tip, fill it with dyed liquid, and its level surface becomes the cut. Tilt the device and one shape morphs into the next.
 
-## Run it
+**[Open Kaleidio](https://objktizm.github.io/Kaleidio/)**
+
+## Run it locally
 
 From this folder:
 
