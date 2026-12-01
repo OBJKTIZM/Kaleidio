@@ -12,7 +12,7 @@ const state = {
   family: 'octa', geom: 'exact', custom: null,
   cutW: [0, 0, 1], frontCorner: 2, rearSurface: 'flat', depth: 0.32, build: 'liquid',
   view: 'device', yaw: 0, pitch: 0, eyeU: 0, eyeV: 0, fov: 75,
-  animate: true, finish: 'black', panelMM: 200, thickMM: 3,
+  animate: true, finish: 'painted', panelMM: 200, thickMM: 3,
   slot: 'off', slotDepth: 0.62, slotMM: 3,
   rock: 'off', liquid: 'water', liquidN: null,   // liquidN: the sloshing surface normal, null when settled
 };
@@ -55,8 +55,6 @@ const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 
@@ -112,7 +110,7 @@ eyeScene.add(quad);
 // Device scene: studio set
 const devScene = new THREE.Scene();
 devScene.background = new THREE.Color('#e7e4df');
-devScene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+devScene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
 const devCam = new THREE.PerspectiveCamera(35, 1, 0.01, 50);
 devCam.position.set(1.5, 0.75, 1.35);
 const controls = new OrbitControls(devCam, canvas);
@@ -127,26 +125,21 @@ const lock = { on: false, t: 0, yaw: 0, pitch: 0, zoom: 1 };   // t: 0 = free ca
 
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(0.8, 2.2, 1.2);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.1, far: 6 });
-sun.shadow.radius = 4;
 devScene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.2 }));
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-devScene.add(ground);
+// The panels taper downward, away from the sun, so a light over the viewer's left shoulder keeps their form readable.
+const fill = new THREE.DirectionalLight(0xffffff, 1.1);
+devScene.add(fill, fill.target);
 
 const device = new THREE.Group();
 devScene.add(device);
 
 const windowUniforms = { ...shared, uCamLocal: v3u() };
 const MAT = {
-  black: new THREE.MeshPhysicalMaterial({ color: '#1b1b1e', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.6, side: THREE.DoubleSide }),
+  painted: new THREE.MeshPhysicalMaterial({ color: '#42454b', roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.25, side: THREE.DoubleSide }),
   mirror: new THREE.MeshStandardMaterial({ color: '#c9ccce', metalness: 1, roughness: 0.06, side: THREE.DoubleSide }),
   inner: new THREE.MeshStandardMaterial({ color: '#d8dadb', metalness: 1, roughness: 0.02, side: THREE.DoubleSide }),
   edge: new THREE.MeshPhysicalMaterial({ color: '#9fd3bf', roughness: 0.15, metalness: 0, clearcoat: 1, side: THREE.DoubleSide }),
-  joint: new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.65, side: THREE.DoubleSide }),
+  joint: new THREE.MeshStandardMaterial({ color: '#83878e', roughness: 0.65, side: THREE.DoubleSide }),
   rim: new THREE.MeshStandardMaterial({ color: '#b9b3a8', metalness: 1, roughness: 0.32, side: THREE.DoubleSide }),
   window: new THREE.ShaderMaterial({ uniforms: windowUniforms, vertexShader: LOCAL_VS, fragmentShader: WINDOW_FS, side: THREE.DoubleSide }),
   object: new THREE.ShaderMaterial({ uniforms: { ...shared }, vertexShader: LOCAL_VS, fragmentShader: OBJECT_FS, side: THREE.DoubleSide }),
@@ -295,16 +288,15 @@ function buildDevice() {
     joints.push([r, add(r, oa), add(r, ob)], [f, add(f, oa), add(f, ob)]);
   });
 
-  const mesh = (g, m, shadow = true) => {
+  const mesh = (g, m) => {
     const o = new THREE.Mesh(g, m);
-    o.castShadow = shadow; o.receiveShadow = shadow;
     device.add(o); return o;
   };
   mesh(geo(outer), MAT[state.finish]).name = 'outer';
-  mesh(geo(inner), MAT.inner, false);
+  mesh(geo(inner), MAT.inner);
   mesh(geo(edges), MAT.edge);
   mesh(geo(joints), MAT.joint);
-  mesh(geo([G.F]), MAT.window, false);
+  mesh(geo([G.F]), MAT.window);
 
   // Slots, seen lit from behind on the outside of the glass
   const slotTris = [];
@@ -315,15 +307,15 @@ function buildDevice() {
     for (let q = 0; q < c[0].length - 1; q++)
       slotTris.push(...quadTris(add(c[0][q], off), add(c[0][q + 1], off), add(c[1][q + 1], off), add(c[1][q], off)));
   });
-  if (slotTris.length) mesh(geo(slotTris), MAT.slot, false);
+  if (slotTris.length) mesh(geo(slotTris), MAT.slot);
 
   if (G.liquid) {
-    mesh(geo(cutSurfaceTris()), MAT.object, false);   // level surface
+    mesh(geo(cutSurfaceTris()), MAT.object);   // level surface
     const [a, b, c] = G.panelRear, cap = [[a, b, c]];
     if (dot(cross(sub(b, a), sub(c, a)), G.axis) > 0) cap[0].reverse();
     mesh(geo(cap), MAT.joint);   // sealed end of the stock
   } else if (G.plate) {
-    mesh(geo(cutSurfaceTris()), MAT.object, false);   // the plate sits inside the mirror stock
+    mesh(geo(cutSurfaceTris()), MAT.object);   // the plate sits inside the mirror stock
   } else {
     // Object wheel just behind the rear opening
     const n = G.rp.n;
@@ -332,7 +324,7 @@ function buildDevice() {
     const rw = 1.25 * Math.max(...G.rearPts.map(p => len(sub(sub(p, mul(n, dot(p, n) - dw)), c))));
     const depth = 0.03;
     const orient = new THREE.Matrix4().compose(V(c), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), V(n)), new THREE.Vector3(1, 1, 1));
-    mesh(new THREE.CircleGeometry(rw, 96).applyMatrix4(orient), MAT.object, false);
+    mesh(new THREE.CircleGeometry(rw, 96).applyMatrix4(orient), MAT.object);
     mesh(new THREE.CircleGeometry(rw, 96).translate(0, 0, -depth).applyMatrix4(orient), MAT.object);
     mesh(new THREE.CylinderGeometry(rw * 1.02, rw * 1.02, depth, 96, 1, true)
       .rotateX(Math.PI / 2).translate(0, 0, -depth / 2).applyMatrix4(orient), MAT.rim);
@@ -366,7 +358,7 @@ function poseDevice() {
     const r = box.getSize(new THREE.Vector3()).length();
     const dir = G.liquid ? new THREE.Vector3(0.8, 1.5, 0.7) : new THREE.Vector3(1.05, 0.5, 0.95);   // look down into a liquid tip
     devCam.position.copy(target).add(dir.normalize().multiplyScalar(r * 2.1 * Math.max(1, 1 / devCam.aspect)));   // fit narrow views too
-    framed = true;
+    framed = stage.clientWidth > 0 && stage.clientHeight > 0;
   }
   else devCam.position.copy(target).add(offset);
 }
@@ -740,9 +732,11 @@ const LIQUIDS = {
 const WAVE_SPEED = 160;   // mm/s, a gravity wave a few cm long
 // Nobody holds a liquid perfectly still: a slow, smooth sway of the hand keeps it lapping.
 const slosh = { n: null, v: [0, 0, 0], up: null, t: 0 };
+const pokes = [];   // fingertips on the surface: { p: where, t: seconds since }
+const POKE_MM = 1.2, POKE_S = 0.12;   // how deep and how long a poke presses
 
 function resetLiquid() {
-  slosh.n = null; slosh.v = [0, 0, 0]; slosh.up = null;
+  slosh.n = null; slosh.v = [0, 0, 0]; slosh.up = null; pokes.length = 0;
   wave.cur.fill(0); wave.prev.fill(0); wave.next.fill(0); wave.pix.fill(128);
   waveTex.needsUpdate = true;
 }
@@ -822,8 +816,10 @@ function stepWaves(dt, acc, turn, P) {
   const C2 = (WAVE_SPEED * h / cellMM) ** 2, damp = Math.exp(-h / P.tau);
   // viscosity (mm²/s) damps short waves much faster than long ones, so the surface stays smooth
   const visc = Math.min(0.15, P.nu * h / cellMM ** 2);
+  const press = pokeShapes(cellMM);
   let { cur, prev, next: nx } = wave, peak = 0;
   for (let s = 0; s < subs; s++) {
+    const push = press.map(k => k.a * h * h * Math.max(0, Math.sin(Math.PI * (k.t + s * h) / POKE_S)) * (k.t + s * h < POKE_S));
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
       const c = j * N + i;
       if (!mask[c]) continue;
@@ -834,12 +830,15 @@ function stepWaves(dt, acc, turn, P) {
       const lapU = nu(c - 1) + nu(c + 1) + nu(c - N) + nu(c + N) - 4 * u;
       let next = v + u * damp * (1 - 0.04 * corner[c]) + C2 * lap + visc * lapU;
       next += widthMM * h * (aU * ((i + 0.5) / N * 2 - 1) + aV * ((j + 0.5) / N * 2 - 1)) * wide[c] * (1 - 0.7 * corner[c]);
+      for (let q = 0; q < press.length; q++) next -= push[q] * press[q].g[c];
       const big = Math.abs(next) - KNEE;   // soft limit past the knee: crests round off instead of flattening
       nx[c] = big > 0 ? Math.sign(next) * (KNEE + KNEE * Math.tanh(big / KNEE)) : next;
     }
     [prev, cur, nx] = [cur, nx, prev];
   }
   wave.cur = cur; wave.prev = prev; wave.next = nx;
+  pokes.forEach(k => { k.t += dt; });
+  while (pokes.length && pokes[0].t >= POKE_S) pokes.shift();
   // waves carry no net volume (the level plane already holds it): keep their mean at zero
   let sum = 0, cnt = 0;
   for (let c = 0; c < N * N; c++) if (mask[c]) { sum += cur[c]; cnt++; }
@@ -876,6 +875,56 @@ function stepWaves(dt, acc, turn, P) {
   shared.uWaveH.value = WAVE_MM / G.mmK;
 }
 
+// Each poke presses a soft dimple (never finer than the viscosity lets live), doubled by its reflections in
+// the walls (within the surface) so it stays seamless where it's poked close to one.
+function pokeShapes(cellMM) {
+  const B = G.rearB, N = WN, sig = Math.max(2.5, Math.min(5, 0.12 * B.s * G.mmK));
+  return pokes.map(({ p, t }) => {
+    const g = grid();
+    const images = G.mirrors.map(m => {
+      const w = sub(m, mul(G.rp.n, dot(m, G.rp.n)));   // the wall's direction along the surface
+      return sub(p, mul(w, 2 * dot(m, p) / dot(w, w)));
+    });
+    [p, ...images].forEach(q => {
+      const d = sub(q, B.o), x = dot(d, B.u) * G.mmK, y = dot(d, B.v) * G.mmK;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const dx = (i + 0.5 - N / 2) * cellMM - x, dy = (j + 0.5 - N / 2) * cellMM - y;
+        g[j * N + i] += Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig));
+      }
+    });
+    const top = Math.max(1, ...g);   // the images add up near a wall: press no deeper there
+    for (let c = 0; c < N * N; c++) g[c] /= top;
+    return { g, t, a: POKE_MM * (WAVE_SPEED / sig) ** 2 };   // the push that holds a dimple this deep against the wave's pull
+  });
+}
+
+// Touch the liquid at p, a point on its surface.
+function pokeLiquid(p) {
+  pokes.push({ p, t: 0 });
+  if (pokes.length > 6) pokes.shift();
+}
+
+// The point on the liquid seen at a canvas position, directly or in the mirrors; null if it isn't liquid.
+function liquidAt(clientX, clientY) {
+  if (!G || !G.liquid) return null;
+  const r = canvas.getBoundingClientRect();
+  const x = (clientX - r.left) / r.width * 2 - 1, y = 1 - (clientY - r.top) / r.height * 2;
+  let ro, rd;
+  if (state.view === 'eyepiece') {
+    const cam = eyeCamera();
+    ro = cam.eye;
+    rd = norm(add(add(cam.fw, mul(cam.right, x * r.width / r.height * cam.tanHalf)), mul(cam.up, y * cam.tanHalf)));
+  } else {
+    const o = device.worldToLocal(viewCam.position.clone()).toArray();
+    rd = norm(sub(device.worldToLocal(new THREE.Vector3(x, y, 0.5).unproject(viewCam)).toArray(), o));
+    const t = (G.fp.d - dot(G.fp.n, o)) / dot(G.fp.n, rd);   // in through the front opening
+    ro = add(o, mul(rd, t));
+    if (!(t > 0) || dot(G.fp.n, rd) >= 0 || G.mirrors.some(m => dot(m, ro) < 0)) return null;
+  }
+  const hit = traceCPU(ro, rd);
+  return hit.hit === 3 && shared.uRefl.value ** hit.b > 0.02 ? hit.p : null;   // not in mirrors too dim to show it
+}
+
 // A knock on the side: kick the slosh and set the liquid rocking against the walls.
 function shakeLiquid() {
   if (!G || !G.liquid) return;
@@ -901,13 +950,15 @@ function nudgeWalls(mm) {
 // ---------- Render loop ----------
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight, pr = renderer.getPixelRatio();
+  if (!w || !h) return;   // loaded in a hidden pane: wait for a size
   if (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr)) {
     renderer.setSize(w, h, false);
     devCam.aspect = w / h; devCam.updateProjectionMatrix();
+    if (G && !framed) poseDevice();
   }
 }
 
-let lastFrame = performance.now();
+let lastFrame = performance.now(), viewCam = devCam;
 function frame() {
   requestAnimationFrame(frame);
   resize();
@@ -929,7 +980,8 @@ function render() {
     eyeUniforms.uTanHalf.value = cam.tanHalf;
     renderer.render(eyeScene, eyeCam);
   } else {
-    const cam = deviceCamera();
+    const cam = viewCam = deviceCamera();
+    fill.position.set(-1.2, 0.6, 1).applyQuaternion(cam.quaternion);   // from the camera's upper left
     windowUniforms.uCamLocal.value.copy(device.worldToLocal(cam.position.clone()));
     renderer.render(devScene, cam);
   }
@@ -961,7 +1013,7 @@ function traceCPU(ro, rd) {
       }
       const n = G.N[hit]; rd = sub(rd, mul(n, 2 * dot(rd, n))); ro = p; continue;
     }
-    return { b, hit };
+    return { b, hit, p };
   }
   return { b: 96, hit: -1 };
 }
@@ -1046,6 +1098,9 @@ const HINTS = {
   device: 'Drag: orbit · Right-drag: pan · Wheel: zoom',
   locked: 'View locked to the eyepiece · Drag: shift your eye · Wheel: closer or further',
 };
+function showHint() {
+  $('hint').textContent = HINTS[state.view === 'device' && lock.on ? 'locked' : state.view] + (state.build === 'liquid' ? ' · Click the liquid: ripple' : '');
+}
 function setView(v) {
   state.view = v;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -1057,7 +1112,7 @@ function setView(v) {
   $('lock').title = locked ? 'Unlock: go back to free orbit' : 'Lock the view looking into the kaleidoscope, so it turns with the device';
   $('eyeOnly').hidden = v === 'device';
   $('statsBox').hidden = v === 'device';
-  $('hint').textContent = HINTS[locked ? 'locked' : v];
+  showHint();
   if (v === 'eyepiece') scheduleStats();
 }
 
@@ -1086,6 +1141,7 @@ function syncControls() {
         (got.length < want.length ? ` Panel${want.length - got.length > 1 ? 's' : ''} ${names(want.filter(k => !got.includes(k)))} miss${want.length - got.length > 1 ? '' : 'es'} it at this size, so the cage is incomplete.` : ' Its reflections draw the cage.');
   }
   const liq = state.build === 'liquid';
+  showHint();
   $('rearRow').hidden = liq;
   $('liquidBox').hidden = !liq;
   $('depthLab').textContent = liq ? 'Fill' : 'Depth';
@@ -1103,6 +1159,12 @@ function syncControls() {
 }
 
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setView(b.dataset.v));
+document.querySelectorAll('.fold').forEach(b => b.onclick = () => {
+  const min = b.parentElement.classList.toggle('min');
+  b.setAttribute('aria-expanded', String(!min));
+  b.title = `${min ? 'Show' : 'Minimize'} ${b.dataset.side} panel`;
+  b.setAttribute('aria-label', b.title);
+});
 $('lock').onclick = () => {
   lock.on = !(lock.on && state.view === 'device');   // from the eyepiece it opens the device, locked
   if (lock.on) Object.assign(lock, { yaw: 0, pitch: 0, zoom: 1 });
@@ -1252,9 +1314,21 @@ canvas.addEventListener('wheel', e => {
   state.fov = Math.round(Math.max(20, Math.min(120, state.fov * Math.exp(e.deltaY * 0.001))));
   $('fov').value = state.fov; syncVals(); scheduleStats();
 }, { passive: false });
+// A click (not a drag) on the liquid ripples it
+let tap = null;
+canvas.addEventListener('pointerdown', e => {
+  tap = e.isPrimary && e.button === 0 && !e.shiftKey ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+});
+canvas.addEventListener('pointerup', e => {
+  if (!tap || !e.isPrimary) return;
+  const click = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 5 && e.timeStamp - tap.t < 500;
+  tap = null;
+  const p = click && liquidAt(e.clientX, e.clientY);
+  if (p) pokeLiquid(p);
+});
 window.addEventListener('resize', scheduleStats);
 
-window.kaleidio = { THREE, state, device, devCam, controls, tryUpdate, templatePrims, toSVG, toDXF, geometry: () => G, slosh, wave, shakeLiquid, nudge: mm => { waveMask(); nudgeWalls(mm); },
+window.kaleidio = { THREE, state, device, devCam, controls, tryUpdate, templatePrims, toSVG, toDXF, geometry: () => G, slosh, wave, shakeLiquid, liquidAt, pokeLiquid, nudge: mm => { waveMask(); nudgeWalls(mm); },
   advance: sec => { for (let t = 0; t < sec; t += 1 / 60) { stepLiquid(1 / 60); stepLock(1 / 60); } render(); }, lock, lockPose, deviceCamera };   // console access
 
 syncVals();

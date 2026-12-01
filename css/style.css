@@ -5,7 +5,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font: 12.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-body { display: grid; grid-template-columns: 290px minmax(0, 1fr) 340px; height: 100vh; }
+body { --lw: 290px; --rw: 340px; display: grid; grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw); height: 100vh; }
 #stage { position: relative; min-width: 0; min-height: 0; container-type: inline-size; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 canvas:active { cursor: grabbing; }
@@ -30,6 +30,23 @@ canvas:active { cursor: grabbing; }
 aside { background: var(--panel); overflow-y: auto; padding: 12px 14px 14px; min-height: 0; }
 #left { border-right: 1px solid var(--line); }
 #right { border-left: 1px solid var(--line); }
+/* Minimize buttons: a chevron in the panel, or the whole rail once it is minimized */
+aside { position: relative; }
+.fold { position: absolute; top: 10px; width: 26px; height: 26px; padding: 0; display: grid; place-items: center;
+  background: none; color: var(--muted); border: 1px solid transparent; border-radius: 6px; font: inherit; cursor: pointer; }
+.fold svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fold span { display: none; }
+.fold:hover { color: var(--text); background: #1d1d24; border-color: var(--line); }
+#left .fold { right: 10px; }
+#right .fold { left: 10px; }
+#rtabs { margin-left: 28px; }
+aside.min { padding: 0; overflow: hidden; }
+aside.min > :not(.fold) { display: none; }
+aside.min .fold { position: static; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 14px 0; border: 0; border-radius: 0; }
+aside.min .fold svg { transform: rotate(180deg); flex: none; }
+aside.min .fold span { display: block; writing-mode: vertical-rl; }
+#left.min .fold span { transform: rotate(180deg); }
 .brand { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
 .brand b { font-size: 14px; }
 .brand span { color: var(--muted); font-size: 12px; }
@@ -84,10 +101,16 @@ th { color: var(--muted); font-weight: normal; }
   #left h2 { margin-top: 9px; }
   #buildNote { display: none; }
 }
-@media (max-width: 1180px) { body { grid-template-columns: 260px minmax(0, 1fr) 300px; } }
+@media (max-width: 1180px) { body { --lw: 260px; --rw: 300px; } }
+body:has(#left.min) { --lw: 34px; }
+body:has(#right.min) { --rw: 34px; }
 @media (max-width: 900px) {
   body { display: flex; flex-direction: column; height: auto; }
   #stage { height: 60vh; flex: none; order: -1; }
   aside { overflow: visible; border: 0 !important; border-top: 1px solid var(--line) !important; }
   #layout { height: auto; }
+  aside.min .fold { flex-direction: row; justify-content: center; padding: 8px 0; }
+  aside.min .fold svg { transform: rotate(-90deg); }
+  #right.min .fold svg { transform: rotate(90deg); }
+  #left.min .fold span, #right.min .fold span { writing-mode: initial; transform: none; }
 }

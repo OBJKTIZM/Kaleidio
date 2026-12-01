@@ -29,6 +29,7 @@
 - The level plane holds a constant volume, so its depth scales with the cube root of Π dot(n, Ei).
 - Sloshing is a damped spring on the surface normal. Waves are a 2D wave equation on a 64 × 64 grid over the rear window.
 - The walls have zero slope, which is what makes the ripples line up across every reflection.
+- A click on the liquid is traced through the mirrors (`liquidAt`) to the spot it shows, and `pokeLiquid` presses a soft dimple there for a moment. Narrower dimples than `pokeShapes` makes die before they are seen.
 - The wave update needs its own output buffer. Writing in place kills the waves.
 - The step is limited (0.35 of a cell) and so is the viscosity term (0.15). Glycerin blows up without both limits.
 - Dragging the triangle turns the device far faster than a hand would. The turn rate is capped, and damping rises with lag, to keep it calm.

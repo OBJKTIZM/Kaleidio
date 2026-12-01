@@ -23,7 +23,7 @@ Then open <http://localhost:8766>. There is nothing to install or build. Three.j
 - **Device:** the kaleidoscope as an object you can orbit. The padlock fixes the view looking in, so it turns with the device.
 - **Eyepiece:** what your eye sees, ray traced through the real mirror geometry. Wrong angles break the image, as they would in glass.
 - **Shape:** three mirror families, and one triangle to pick any shape in each. Corners are the main solids, inside are the in-betweens, outside are the stars.
-- **Build:** panels cut to the shape, a plate inside longer mirrors, or the liquid tip with waves and sloshing.
+- **Build:** panels cut to the shape, a plate inside longer mirrors, or the liquid tip with waves and sloshing. Click the liquid to ripple it.
 - **Panel slots:** light through a slit in a mirror draws a wire cage around the solid.
 - **Templates:** every panel at full size in mm, as SVG or DXF.
 
